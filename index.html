@@ -516,6 +516,40 @@
         return 'Rp' + n.toLocaleString('id-ID');
       }
 
+      function guessColorHex(name) {
+        const s = String(name || '').toLowerCase();
+        const map = [
+          ['tosca', '#2A9D8F'], ['toska', '#2A9D8F'], ['teal', '#1F7A7A'], ['turquoise', '#30B8B0'],
+          ['navy', '#1E3A5F'], ['dongker', '#1E3A5F'], ['midnight', '#1C2541'],
+          ['maroon', '#6E1D2A'], ['marun', '#6E1D2A'], ['burgundy', '#5C1A2A'], ['wine', '#6D213C'], ['plum', '#5E2C4C'],
+          ['hitam', '#23201E'], ['black', '#23201E'], ['jet', '#1B1918'],
+          ['broken white', '#F5F2EB'], ['bw', '#F5F2EB'], ['ivory', '#F5F0E1'], ['putih', '#F8F7F4'], ['white', '#F8F7F4'],
+          ['abu tua', '#4F5256'], ['dark grey', '#4F5256'], ['charcoal', '#3E4042'],
+          ['abu muda', '#C7C9CC'], ['light grey', '#C7C9CC'], ['silver', '#BFC2C7'],
+          ['abu', '#8C9095'], ['grey', '#8C9095'], ['gray', '#8C9095'], ['slate', '#6B7A8C'],
+          ['coksu', '#B5896B'], ['susu', '#C8A98E'], ['milo', '#9E7B66'], ['mocca', '#7D5A44'], ['mocha', '#7D5A44'],
+          ['coklat tua', '#4E342E'], ['dark brown', '#4E342E'], ['choco', '#5C3A28'], ['kopi', '#5C3A28'], ['coffee', '#5C3A28'],
+          ['coklat', '#795548'], ['brown', '#795548'], ['caramel', '#B8733B'], ['camel', '#C19A6B'], ['tan', '#B89772'],
+          ['sage', '#9CAF88'], ['olive', '#6B7040'], ['army', '#4B5320'], ['emerald', '#1F6F54'], ['botol', '#1E5631'],
+          ['mint', '#98D4BB'], ['melon', '#88C9A1'], ['lime', '#A4C639'], ['hijau', '#3B7A57'], ['green', '#3B7A57'],
+          ['dusty pink', '#C98A92'], ['dusty', '#C98A92'], ['rose', '#C47A82'], ['salem', '#E69F8D'], ['salmon', '#E69F8D'],
+          ['soft pink', '#F2C6CC'], ['baby pink', '#F4C9D0'], ['fuschia', '#C2185B'], ['fuchsia', '#C2185B'], ['magenta', '#B01E68'],
+          ['pink', '#E297A4'], ['peach', '#F2B89B'], ['coral', '#E07A5F'],
+          ['terracotta', '#A35C52'], ['terakota', '#A35C52'], ['bata', '#B14A38'], ['brick', '#A44234'], ['rust', '#9E472A'],
+          ['merah', '#B72C2C'], ['red', '#B72C2C'], ['cabe', '#C62828'],
+          ['lilac', '#B8A0CC'], ['lavender', '#B39DDB'], ['taro', '#8F78A8'], ['ungu', '#6E4F8A'], ['purple', '#6E4F8A'], ['mauve', '#9C7388'],
+          ['mustard', '#C99A2E'], ['kunyit', '#C4911F'], ['lemon', '#EBD45B'], ['kuning', '#E0B93A'], ['yellow', '#E0B93A'], ['gold', '#C5A049'],
+          ['telur asin', '#7FB3A8'], ['sky', '#7FB3D5'], ['baby blue', '#9DC3E6'], ['ice blue', '#B7D4E8'],
+          ['denim', '#4A6FA5'], ['jeans', '#4A6FA5'], ['elektrik', '#1D4ED8'], ['royal', '#234B9E'], ['biru', '#2E6FA3'], ['blue', '#2E6FA3'],
+          ['khaki', '#BFA882'], ['krem', '#E6D5BC'], ['cream', '#E6D5BC'], ['beige', '#DEC9AD'], ['nude', '#D9B8A3'], ['oat', '#DFD3C3'], ['sand', '#D8C3A5'],
+          ['orange', '#D97736'], ['oranye', '#D97736'], ['oren', '#D97736']
+        ];
+        for (const [k, hex] of map) {
+          if (s.includes(k)) return hex;
+        }
+        return '#C8A89A';
+      }
+
       function escapeHtml(str) {
         return String(str == null ? '' : str)
           .replace(/&/g, '&amp;')
@@ -716,7 +750,7 @@
                       <span class="text-sm sm:text-base font-bold text-terra">${formatRupiah(p.price)}</span>
                     </div>
                     <div class="flex items-center -space-x-1">
-                      ${p.variants.slice(0, 4).map(v => `<span title="${escapeHtml(v.color)}" class="w-3.5 h-3.5 rounded-full border border-white shadow-sm ${isVariantReady(v) ? '' : 'opacity-40'}" style="background:${escapeHtml(v.hex || '#C8B9AE')}"></span>`).join('')}
+                      ${p.variants.slice(0, 4).map(v => `<span title="${escapeHtml(v.color)}" class="w-3.5 h-3.5 rounded-full border border-white shadow-sm ${isVariantReady(v) ? '' : 'opacity-40'}" style="background:${escapeHtml((v.hex && v.hex !== '#C8A89A' && v.hex !== '#C8B9AE') ? v.hex : guessColorHex(v.color))}"></span>`).join('')}
                     </div>
                   </div>
                   <div class="flex items-center justify-between text-[11px] text-muted">
@@ -787,7 +821,7 @@
                 ? 'border-terra bg-terra-soft text-ink ring-1 ring-terra/30'
                 : 'border-line bg-paper text-ink hover:bg-cream'
             } ${vrReady ? '' : 'opacity-55 line-through'}">
-              <span class="w-3 h-3 rounded-full border border-black/10" style="background:${escapeHtml(vr.hex || '#C8B9AE')}"></span>
+              <span class="w-3 h-3 rounded-full border border-black/10" style="background:${escapeHtml((vr.hex && vr.hex !== '#C8A89A' && vr.hex !== '#C8B9AE') ? vr.hex : guessColorHex(vr.color))}"></span>
               <span>${escapeHtml(vr.color)}</span>
             </button>
           `;
@@ -1280,7 +1314,7 @@
         }
         setSyncPill('loading', 'Syncing...');
         try {
-          const res = await fetch(url + '?action=all');
+          const res = await fetch(url + '?action=all&t=' + Date.now(), { cache: 'no-store' });
           if (!res.ok) throw new Error('HTTP ' + res.status);
           const data = await res.json();
           if (!data || !data.ok) throw new Error('Invalid response');
@@ -1311,7 +1345,7 @@
                   color: r.color || '',
                   hex: r.hex || '',
                   weightGr: Number(r.weightGr) || 300,
-                  image: r.image || '',
+                  image: String(r.image || r.imageUrl || r.img || r.coverImage || r.photo || '').trim(),
                   desc: r.desc || '',
                   pid
                 };
@@ -1370,7 +1404,7 @@
                 variants: rows.map(r => ({
                   sku: String(r.sku || '').trim(),
                   color: r.color || 'All Color',
-                  hex: r.hex || '#C8A89A',
+                  hex: (r.hex && r.hex !== '#C8A89A' && r.hex !== '#C8B9AE') ? r.hex : guessColorHex(r.color),
                   size: r.size || '',
                   origPrice: Number(r.origPrice) || pOrig,
                   price: Number(r.price) || pPrice,
