@@ -1298,16 +1298,20 @@
             const stockMap = {};
             data.products.forEach(r => {
               const sku = String(r.sku || '').trim().toUpperCase();
-              if (sku) stockMap[sku] = { stock: Number(r.stock) || 0, price: Number(r.price) || 0 };
+              if (sku) stockMap[sku] = { stock: Number(r.stock) || 0, price: Number(r.price) || 0, origPrice: Number(r.origPrice) || 0 };
             });
             state.products.forEach(p => {
+              let firstPrice = 0, firstOrig = 0;
               p.variants.forEach(v => {
                 const hit = stockMap[String(v.sku || '').toUpperCase()];
                 if (hit) {
                   v.stock = hit.stock;
-                  if (hit.price > 0) v.price = hit.price;
+                  if (hit.price > 0) { v.price = hit.price; if (!firstPrice) firstPrice = hit.price; }
+                  if (hit.origPrice > 0) { v.origPrice = hit.origPrice; if (!firstOrig) firstOrig = hit.origPrice; }
                 }
               });
+              if (firstPrice > 0) p.price = firstPrice;
+              if (firstOrig > 0) p.origPrice = firstOrig;
             });
             changed = true;
           }
