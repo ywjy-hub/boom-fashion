@@ -1296,14 +1296,44 @@
           }
           if (Array.isArray(data.products) && data.products.length > 0) {
             const stockMap = {};
+            const sheetProdIds = new Set();
+            const sheetRowsByPid = {};
             data.products.forEach(r => {
               const sku = String(r.sku || '').trim().toUpperCase();
-              if (sku) stockMap[sku] = { stock: Number(r.stock) || 0, price: Number(r.price) || 0, origPrice: Number(r.origPrice) || 0 };
+              const pid = String(r.productId || r.id || r.name || '').trim();
+              if (sku) {
+                stockMap[sku] = {
+                  stock: Number(r.stock) || 0,
+                  price: Number(r.price) || 0,
+                  origPrice: Number(r.origPrice) || 0,
+                  name: r.name || '',
+                  category: r.category || '',
+                  color: r.color || '',
+                  hex: r.hex || '',
+                  weightGr: Number(r.weightGr) || 300,
+                  image: r.image || '',
+                  desc: r.desc || '',
+                  pid
+                };
+              }
+              if (pid) {
+                sheetProdIds.add(pid);
+                if (!sheetRowsByPid[pid]) sheetRowsByPid[pid] = [];
+                sheetRowsByPid[pid].push(r);
+              }
             });
+
+            // 1. Update existing products & remove products deleted from Google Sheets
+            const existingPids = new Set();
+            const kept = [];
             state.products.forEach(p => {
+              const hasPidInSheet = p.id && sheetProdIds.has(String(p.id).trim());
+              const hasAnySkuInSheet = (p.variants || []).some(v => !!stockMap[String(v.sku || '').trim().toUpperCase()]);
+              if (!hasPidInSheet && !hasAnySkuInSheet) return;
+              existingPids.add(String(p.id).trim());
               let firstPrice = 0, firstOrig = 0;
-              p.variants.forEach(v => {
-                const hit = stockMap[String(v.sku || '').toUpperCase()];
+              (p.variants || []).forEach(v => {
+                const hit = stockMap[String(v.sku || '').trim().toUpperCase()];
                 if (hit) {
                   v.stock = hit.stock;
                   if (hit.price > 0) { v.price = hit.price; if (!firstPrice) firstPrice = hit.price; }
@@ -1312,7 +1342,39 @@
               });
               if (firstPrice > 0) p.price = firstPrice;
               if (firstOrig > 0) p.origPrice = firstOrig;
+              kept.push(p);
             });
+
+            // 2. Auto-add brand-new products present in Google Sheets
+            Object.keys(sheetRowsByPid).forEach(pid => {
+              if (existingPids.has(pid)) return;
+              const rows = sheetRowsByPid[pid];
+              if (!rows.length) return;
+              const first = rows[0];
+              const pPrice = Number(first.price) || 0;
+              const pOrig = Number(first.origPrice) || pPrice;
+              kept.unshift({
+                id: pid,
+                name: first.name || pid,
+                category: first.category || 'Atasan',
+                origPrice: pOrig,
+                price: pPrice,
+                weightGr: Number(first.weightGr) || 300,
+                image: first.image || '',
+                desc: first.desc || '',
+                variants: rows.map(r => ({
+                  sku: String(r.sku || '').trim(),
+                  color: r.color || 'All Color',
+                  hex: r.hex || '#C8A89A',
+                  size: r.size || '',
+                  origPrice: Number(r.origPrice) || pOrig,
+                  price: Number(r.price) || pPrice,
+                  stock: Number(r.stock) || 0
+                }))
+              });
+            });
+
+            state.products = kept;
             changed = true;
           }
           if (changed) {
