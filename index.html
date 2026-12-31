@@ -1331,17 +1331,22 @@
               const hasAnySkuInSheet = (p.variants || []).some(v => !!stockMap[String(v.sku || '').trim().toUpperCase()]);
               if (!hasPidInSheet && !hasAnySkuInSheet) return;
               existingPids.add(String(p.id).trim());
-              let firstPrice = 0, firstOrig = 0;
+              let firstPrice = 0, firstOrig = 0, firstImg = '';
               (p.variants || []).forEach(v => {
                 const hit = stockMap[String(v.sku || '').trim().toUpperCase()];
                 if (hit) {
                   v.stock = hit.stock;
                   if (hit.price > 0) { v.price = hit.price; if (!firstPrice) firstPrice = hit.price; }
                   if (hit.origPrice > 0) { v.origPrice = hit.origPrice; if (!firstOrig) firstOrig = hit.origPrice; }
+                  if (hit.image && /^https?:\/\//i.test(hit.image)) {
+                    v.image = hit.image;
+                    if (!firstImg) firstImg = hit.image;
+                  }
                 }
               });
               if (firstPrice > 0) p.price = firstPrice;
               if (firstOrig > 0) p.origPrice = firstOrig;
+              if (firstImg) p.image = firstImg;
               kept.push(p);
             });
 
