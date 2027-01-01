@@ -1444,7 +1444,8 @@
                   color: r.color || '',
                   hex: r.hex || '',
                   weightGr: Number(r.weightGr) || 300,
-                  image: String(r.image || r.imageUrl || r.img || r.coverImage || r.photo || '').trim(),
+                  image: String(r.image || r.imageUrl || r.img || r.photo || '').trim(),
+                  coverImage: String(r.coverImage || r.cover || '').trim(),
                   desc: r.desc || '',
                   pid
                 };
@@ -1477,7 +1478,7 @@
               matchedPidKeys.forEach(k => existingPids.add(k));
               if (pIdKey) existingPids.add(pIdKey);
 
-              let firstPrice = 0, firstOrig = 0, firstImg = '';
+              let firstPrice = 0, firstOrig = 0, firstImg = '', firstCover = '';
               const seenVarImgs = new Set();
               let firstName = '', firstCat = '', firstDesc = '', firstWeight = 0;
               const existingSkus = new Set();
@@ -1500,6 +1501,9 @@
                   v.image = hit.image;
                   seenVarImgs.add(hit.image);
                   if (!firstImg) firstImg = hit.image;
+                }
+                if (!firstCover && hit.coverImage && /^https?:\/\//i.test(hit.coverImage)) {
+                  firstCover = hit.coverImage;
                 }
                 if (!firstName && hit.name) firstName = hit.name;
                 if (!firstCat && hit.category) firstCat = hit.category;
@@ -1539,7 +1543,9 @@
 
               if (firstPrice > 0) p.price = firstPrice;
               if (firstOrig > 0) p.origPrice = firstOrig;
-              if (firstImg && (!p.image || seenVarImgs.size === 1)) {
+              if (firstCover) {
+                p.image = firstCover;
+              } else if (firstImg && (!p.image || seenVarImgs.size === 1)) {
                 p.image = firstImg;
               } else if (seenVarImgs.size > 1 && defaultCoverById[pIdKey] && (!p.image || seenVarImgs.has(p.image))) {
                 p.image = defaultCoverById[pIdKey];
@@ -1555,7 +1561,7 @@
               const first = rows[0];
               const pPrice = Number(first.price) || 0;
               const pOrig = Number(first.origPrice) || pPrice;
-              const firstCover = String(first.image || first.imageUrl || first.img || first.coverImage || first.photo || '').trim();
+              const firstCover = String(first.coverImage || first.cover || first.image || first.imageUrl || first.img || first.photo || '').trim();
               kept.unshift({
                 id: pid,
                 name: first.name || pid,
