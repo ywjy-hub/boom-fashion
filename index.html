@@ -1457,6 +1457,10 @@
             });
 
             // 1. Update existing products, append new variants from Sheets, & remove products deleted from Sheets
+            const defaultCoverById = {};
+            DEFAULT_PRODUCTS.forEach(dp => {
+              if (dp && dp.id && dp.image) defaultCoverById[String(dp.id).trim()] = dp.image;
+            });
             const existingPids = new Set();
             const kept = [];
             state.products.forEach(p => {
@@ -1535,7 +1539,11 @@
 
               if (firstPrice > 0) p.price = firstPrice;
               if (firstOrig > 0) p.origPrice = firstOrig;
-              if (firstImg && (!p.image || seenVarImgs.size === 1)) p.image = firstImg;
+              if (firstImg && (!p.image || seenVarImgs.size === 1)) {
+                p.image = firstImg;
+              } else if (seenVarImgs.size > 1 && defaultCoverById[pIdKey] && (!p.image || seenVarImgs.has(p.image))) {
+                p.image = defaultCoverById[pIdKey];
+              }
               kept.push(p);
             });
 
