@@ -784,7 +784,7 @@
         s = s.replace(/\s*-\s*bb\s*[\d\s\-–—]*(?:kg)?\s*$/i, '').trim();
         s = s.replace(/\bL\s*\/\s*XL\b/i, 'XL');
         const parts = s.split(/[,/|]/).map(x => x.trim()).filter(Boolean);
-        const sizeRe = /^(XXXL|3XL|XXL|2XL|4XL|5XL|XS|S|M|L|XL|ALL\s*SIZE|FREE\s*SIZE|JUMBO|STD|STANDARD|\d{1,2}\s*(TH|THN|TAHUN)?)$/i;
+        const sizeRe = /^(XXXL|3XL|XXL|2XL|4XL|5XL|XS|S|M|L|XL|ALL\s*SIZE|FREE\s*SIZE|JUMBO|STD|STANDARD|\d{1,2}\s*(TH|THN|TAHUN))$/i;
         for (let i = parts.length - 1; i >= 0; i--) {
           const p = parts[i].toUpperCase().replace(/\s+/g, ' ');
           if (sizeRe.test(p)) {
@@ -1453,17 +1453,29 @@
               }
             });
 
-            // 1. Update existing products & remove products deleted from Google Sheets
+            // 1. Update existing products, append new variants from Sheets, & remove products deleted from Sheets
             const existingPids = new Set();
             const kept = [];
             state.products.forEach(p => {
-              const hasPidInSheet = p.id && sheetProdIds.has(String(p.id).trim());
-              const hasAnySkuInSheet = (p.variants || []).some(v => !!stockMap[String(v.sku || '').trim().toUpperCase()]);
-              if (!hasPidInSheet && !hasAnySkuInSheet) return;
-              existingPids.add(String(p.id).trim());
-              let firstPrice = 0, firstOrig = 0, firstImg = '';
+              const pIdKey = String(p.id || '').trim();
+              const hasPidInSheet = pIdKey && sheetProdIds.has(pIdKey);
+              const matchedPidKeys = new Set();
+              if (hasPidInSheet) matchedPidKeys.add(pIdKey);
               (p.variants || []).forEach(v => {
                 const hit = stockMap[String(v.sku || '').trim().toUpperCase()];
+                if (hit && hit.pid) matchedPidKeys.add(hit.pid);
+              });
+              const hasAnySkuInSheet = (p.variants || []).some(v => !!stockMap[String(v.sku || '').trim().toUpperCase()]);
+              if (!hasPidInSheet && !hasAnySkuInSheet) return;
+              matchedPidKeys.forEach(k => existingPids.add(k));
+              if (pIdKey) existingPids.add(pIdKey);
+
+              let firstPrice = 0, firstOrig = 0, firstImg = '';
+              const existingSkus = new Set();
+              (p.variants || []).forEach(v => {
+                const vSkuKey = String(v.sku || '').trim().toUpperCase();
+                if (vSkuKey) existingSkus.add(vSkuKey);
+                const hit = stockMap[vSkuKey];
                 if (hit) {
                   v.stock = hit.stock;
                   if (hit.price > 0) { v.price = hit.price; if (!firstPrice) firstPrice = hit.price; }
@@ -1474,6 +1486,31 @@
                   }
                 }
               });
+
+              // Append any brand-new size/color variants added to this product in Google Sheets
+              matchedPidKeys.forEach(mk => {
+                const rowsForProd = sheetRowsByPid[mk] || [];
+                rowsForProd.forEach(r => {
+                  const rSku = String(r.sku || '').trim();
+                  const rSkuKey = rSku.toUpperCase();
+                  if (!rSkuKey || existingSkus.has(rSkuKey)) return;
+                  existingSkus.add(rSkuKey);
+                  const rImg = String(r.image || r.imageUrl || r.img || r.coverImage || r.photo || '').trim();
+                  const rPrice = Number(r.price) || firstPrice || Number(p.price) || 0;
+                  const rOrig = Number(r.origPrice) || firstOrig || Number(p.origPrice) || rPrice;
+                  p.variants.push({
+                    sku: rSku,
+                    color: r.color || 'All Color',
+                    hex: (r.hex && r.hex !== '#C8A89A' && r.hex !== '#C8B9AE') ? r.hex : guessColorHex(r.color),
+                    size: r.size || '',
+                    origPrice: rOrig,
+                    price: rPrice,
+                    stock: Number(r.stock) || 0,
+                    image: (rImg && /^https?:\/\//i.test(rImg)) ? rImg : ''
+                  });
+                });
+              });
+
               if (firstPrice > 0) p.price = firstPrice;
               if (firstOrig > 0) p.origPrice = firstOrig;
               if (firstImg) p.image = firstImg;
@@ -1488,6 +1525,7 @@
               const first = rows[0];
               const pPrice = Number(first.price) || 0;
               const pOrig = Number(first.origPrice) || pPrice;
+              const firstCover = String(first.image || first.imageUrl || first.img || first.coverImage || first.photo || '').trim();
               kept.unshift({
                 id: pid,
                 name: first.name || pid,
@@ -1495,17 +1533,21 @@
                 origPrice: pOrig,
                 price: pPrice,
                 weightGr: Number(first.weightGr) || 300,
-                image: first.image || '',
+                image: firstCover,
                 desc: first.desc || '',
-                variants: rows.map(r => ({
-                  sku: String(r.sku || '').trim(),
-                  color: r.color || 'All Color',
-                  hex: (r.hex && r.hex !== '#C8A89A' && r.hex !== '#C8B9AE') ? r.hex : guessColorHex(r.color),
-                  size: r.size || '',
-                  origPrice: Number(r.origPrice) || pOrig,
-                  price: Number(r.price) || pPrice,
-                  stock: Number(r.stock) || 0
-                }))
+                variants: rows.map(r => {
+                  const rImg = String(r.image || r.imageUrl || r.img || r.coverImage || r.photo || '').trim();
+                  return {
+                    sku: String(r.sku || '').trim(),
+                    color: r.color || 'All Color',
+                    hex: (r.hex && r.hex !== '#C8A89A' && r.hex !== '#C8B9AE') ? r.hex : guessColorHex(r.color),
+                    size: r.size || '',
+                    origPrice: Number(r.origPrice) || pOrig,
+                    price: Number(r.price) || pPrice,
+                    stock: Number(r.stock) || 0,
+                    image: (rImg && /^https?:\/\//i.test(rImg)) ? rImg : ''
+                  };
+                })
               });
             });
 
