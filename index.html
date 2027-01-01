@@ -1474,6 +1474,7 @@
               if (pIdKey) existingPids.add(pIdKey);
 
               let firstPrice = 0, firstOrig = 0, firstImg = '';
+              const seenVarImgs = new Set();
               let firstName = '', firstCat = '', firstDesc = '', firstWeight = 0;
               const existingSkus = new Set();
               const keptVariants = [];
@@ -1493,6 +1494,7 @@
                 if (hit.origPrice > 0) { v.origPrice = hit.origPrice; if (!firstOrig) firstOrig = hit.origPrice; }
                 if (hit.image && /^https?:\/\//i.test(hit.image)) {
                   v.image = hit.image;
+                  seenVarImgs.add(hit.image);
                   if (!firstImg) firstImg = hit.image;
                 }
                 if (!firstName && hit.name) firstName = hit.name;
@@ -1533,7 +1535,7 @@
 
               if (firstPrice > 0) p.price = firstPrice;
               if (firstOrig > 0) p.origPrice = firstOrig;
-              if (firstImg) p.image = firstImg;
+              if (firstImg && (!p.image || seenVarImgs.size === 1)) p.image = firstImg;
               kept.push(p);
             });
 
