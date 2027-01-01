@@ -574,6 +574,9 @@
 
       function getVariantImage(product, variant) {
         if (!product) return '';
+        if (variant && variant.image && /^https?:\/\//i.test(String(variant.image).trim())) {
+          return String(variant.image).trim();
+        }
         if (!variant || !product.varImages) return product.image;
         const raw = String(variant.color || '').trim().toLowerCase();
         if (product.varImages[raw]) return product.varImages[raw];
