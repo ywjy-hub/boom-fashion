@@ -1471,21 +1471,38 @@
               if (pIdKey) existingPids.add(pIdKey);
 
               let firstPrice = 0, firstOrig = 0, firstImg = '';
+              let firstName = '', firstCat = '', firstDesc = '', firstWeight = 0;
               const existingSkus = new Set();
+              const keptVariants = [];
               (p.variants || []).forEach(v => {
                 const vSkuKey = String(v.sku || '').trim().toUpperCase();
-                if (vSkuKey) existingSkus.add(vSkuKey);
                 const hit = stockMap[vSkuKey];
-                if (hit) {
-                  v.stock = hit.stock;
-                  if (hit.price > 0) { v.price = hit.price; if (!firstPrice) firstPrice = hit.price; }
-                  if (hit.origPrice > 0) { v.origPrice = hit.origPrice; if (!firstOrig) firstOrig = hit.origPrice; }
-                  if (hit.image && /^https?:\/\//i.test(hit.image)) {
-                    v.image = hit.image;
-                    if (!firstImg) firstImg = hit.image;
-                  }
+                if (!hit) return; // remove variants deleted in Google Sheets
+                if (vSkuKey) existingSkus.add(vSkuKey);
+                v.stock = hit.stock;
+                if (hit.color) v.color = hit.color;
+                if (hit.hex && hit.hex !== '#C8A89A' && hit.hex !== '#C8B9AE') {
+                  v.hex = hit.hex;
+                } else {
+                  v.hex = guessColorHex(v.color);
                 }
+                if (hit.price > 0) { v.price = hit.price; if (!firstPrice) firstPrice = hit.price; }
+                if (hit.origPrice > 0) { v.origPrice = hit.origPrice; if (!firstOrig) firstOrig = hit.origPrice; }
+                if (hit.image && /^https?:\/\//i.test(hit.image)) {
+                  v.image = hit.image;
+                  if (!firstImg) firstImg = hit.image;
+                }
+                if (!firstName && hit.name) firstName = hit.name;
+                if (!firstCat && hit.category) firstCat = hit.category;
+                if (!firstDesc && hit.desc) firstDesc = hit.desc;
+                if (!firstWeight && hit.weightGr > 0) firstWeight = hit.weightGr;
+                keptVariants.push(v);
               });
+              p.variants = keptVariants;
+              if (firstName) p.name = firstName;
+              if (firstCat) p.category = firstCat;
+              if (firstDesc) p.desc = firstDesc;
+              if (firstWeight > 0) p.weightGr = firstWeight;
 
               // Append any brand-new size/color variants added to this product in Google Sheets
               matchedPidKeys.forEach(mk => {
