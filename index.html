@@ -492,7 +492,7 @@
           if (!raw) return;
           const saved = JSON.parse(raw);
           if (saved.settings) state.settings = { ...DEFAULT_SETTINGS, ...saved.settings };
-          if (!state.settings.gasUrl || state.settings.gasUrl.includes('AKfycbycS7-do3uH5P9BYzpsOA68fceaCNvfUNKdrW7qdqyRDGWsk3adgAirT--BC9tz-qkN7Q')) {
+          if (!state.settings.gasUrl || state.settings.gasUrl.includes('AKfycbycS7-do3uH5P9BYzpsOA68fceaCNvfUNKdrW7qdqyRDGWsk3adgAirT--BC9tz-qkN7Q') || state.settings.gasUrl.includes('AKfycbxBAZJuS-xIFOk3OW08nxXsQNbSwXkRdzd57liQEQ3bmq8UQ5LtjLlO4grvfe8J-ZmObA')) {
             state.settings.gasUrl = DEFAULT_SETTINGS.gasUrl;
           }
           if (!state.settings.waNumber || String(state.settings.waNumber).includes('87820511250')) {
@@ -726,6 +726,8 @@
         if (list.length === 0) {
           grid.innerHTML = '';
           empty.classList.remove('hidden');
+          const lmEmpty = document.getElementById('loadMoreWrap');
+          if (lmEmpty) lmEmpty.classList.add('hidden');
           refreshIcons();
           return;
         }
@@ -1587,8 +1589,10 @@
               });
             });
 
-            state.products = kept;
-            changed = true;
+            if (kept.length > 0) {
+              state.products = kept;
+              changed = true;
+            }
           }
           if (changed) {
             saveState();
